@@ -11,6 +11,10 @@ Browser-rendered page content extraction CLI and HTTP proxy.
 - `src/host-guard.js` — SSRF guard: `isInternalHost(host)` blocks RFC1918, loopback, link-local, cloud-metadata
 - `src/signals.js` — Post-extraction signal analysis: detects closed jobs, login walls, captchas
 
+## Security note: the CLI has no address guard
+
+`isInternalHost` is only applied by `src/server.js`, and only to the first hostname. The CLI (`src/index.js`) opens whatever URL it is given, follows redirects and runs page scripts, so a public page can reach loopback, the LAN or cloud metadata from the machine running it. A caller passing an untrusted URL (anything a user or a third party supplied) must not hand it to the CLI as is: fetch it with its own per-hop public-address check instead, or add request interception here first. (Found 2026-11-25.)
+
 ## Dev Commands
 
 ```bash
