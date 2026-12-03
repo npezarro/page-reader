@@ -15,6 +15,9 @@ import { analyzeSignals } from './signals.js';
  * @param {string} options.storageState - Path to a Playwright storageState JSON
  *   (cookies + localStorage) so a headless browser can read login-walled pages
  *   without a live human browser. Missing/invalid file is ignored (anonymous).
+ * @param {string} options.egressProxy - URL of an egress proxy (src/egress-proxy.js) that
+ *   every browser connection must go through, loopback included. Set by the server, which
+ *   reads untrusted URLs; the CLI leaves it unset.
  * @returns {Promise<object>} Structured page data
  */
 export async function readPage(url, options = {}) {
@@ -26,7 +29,14 @@ export async function readPage(url, options = {}) {
     storageState = undefined,
     realChrome = false,
     profileDir = undefined,
+    egressProxy = undefined,
   } = options;
+
+  // Playwright adds <-loopback> to Chromium's bypass list, so loopback goes through the
+  // proxy too (test/egress.test.js proves it). WebRTC UDP cannot use an HTTP proxy, so
+  // non-proxied UDP is switched off.
+  const proxy = egressProxy ? { server: egressProxy } : undefined;
+  const egressArgs = egressProxy ? ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] : [];
 
   const startTime = Date.now();
   let browser;
@@ -34,7 +44,7 @@ export async function readPage(url, options = {}) {
 
   try {
     if (!realChrome) {
-      browser = await chromium.launch({ headless: true });
+      browser = await chromium.launch({ headless: true, proxy, args: egressArgs });
     }
 
     const contextOptions = {
@@ -81,7 +91,9 @@ export async function readPage(url, options = {}) {
         // A real Chrome UA is supplied by the browser itself; overriding it with
         // a mismatched string is exactly the inconsistency the vendors look for.
         userAgent: undefined,
+        proxy,
         args: [
+          ...egressArgs,
           '--disable-blink-features=AutomationControlled',
           '--no-first-run',
           '--no-default-browser-check',

@@ -8,17 +8,20 @@ Browser-rendered page content extraction CLI and HTTP proxy.
 - `src/server.js` — HTTP proxy server (port 3092, `/fetch?url=<url>`)
 - `src/reader.js` — Playwright headless browser: loads URL, waits for network idle
 - `src/extractor.js` — Content extraction from rendered DOM (title, text, links, metadata)
-- `src/host-guard.js` — SSRF guard: `isInternalHost(host)` blocks RFC1918, loopback, link-local, cloud-metadata
+- `src/host-guard.js` — SSRF guard: `isInternalHost(host)` (names + literals) and `isPrivateAddress(ip)` (parsed IPv4/IPv6, incl. mapped/compatible/NAT64 forms)
+- `src/egress-proxy.js` — the server's address boundary: local HTTP/CONNECT proxy every browser connection goes through; resolves names itself and refuses private addresses at connect time
 - `src/signals.js` — Post-extraction signal analysis: detects closed jobs, login walls, captchas
 
-## Security note: the CLI has no address guard
+## Security note: the server is guarded, the CLI is not
 
-`isInternalHost` is only applied by `src/server.js`, and only to the first hostname. The CLI (`src/index.js`) opens whatever URL it is given, follows redirects and runs page scripts, so a public page can reach loopback, the LAN or cloud metadata from the machine running it. A caller passing an untrusted URL (anything a user or a third party supplied) must not hand it to the CLI as is: fetch it with its own per-hop public-address check instead, or add request interception here first. (Found 2026-11-25.)
+The server (`src/server.js`, which takes URLs from untrusted callers) launches Chromium with `src/egress-proxy.js` as its proxy (`readPage(..., { egressProxy })`). Every connection the page makes, including redirect hops, subresources, fetch/XHR and loopback (Playwright puts `<-loopback>` in Chromium's bypass list), is resolved and checked by the proxy, so DNS names that resolve privately and IPv6-mapped spellings are refused too. Blocks log `[page-reader EGRESS_BLOCKED] host=.. addr=..`. Before 2026-12-02 the server checked only the first hostname's spelling, so `[::ffff:7f00:1]`, a redirect or a page script could reach services on the host.
+
+The CLI (`src/index.js`) passes no proxy: it opens whatever URL it is given, follows redirects and runs page scripts. A caller with an untrusted URL must use the server, or pass `egressProxy` from `startEgressProxy()`. (Found 2026-11-25.)
 
 ## Dev Commands
 
 ```bash
-npm test          # node --test test/*.test.js (154 tests: extractor, host-guard, reader, signals)
+npm test          # node --test test/*.test.js (180 tests: extractor, host-guard, egress, reader, signals; egress launches Chromium and binds 127.0.0.2)
 npm run lint      # ESLint v9 flat config
 npm start <url>   # Run CLI
 ```
@@ -48,7 +51,7 @@ Runs on port 3092. Accepts `GET /fetch?url=<url>` and proxies the request throug
 
 ## SSRF Guard (`src/host-guard.js`)
 
-All proxy requests pass through `isInternalHost()` before fetching.
+`server.js` refuses internal-looking URLs with `isInternalHost()` up front (fast 403); the real boundary is the egress proxy above, which applies `isPrivateAddress()` to every resolved address.
 
 **Correct RFC1918 ranges** (prior implementation bug: `host.startsWith('172.')` blocked 172.0.0.0/8):
 - Only `172.16.0.0/12` (172.16.x.x – 172.31.x.x) is private
@@ -58,7 +61,9 @@ All proxy requests pass through `isInternalHost()` before fetching.
 - `169.254.169.254` is the AWS/GCP instance-metadata endpoint
 - Without this, a cloud-hosted proxy is vulnerable to metadata SSRF
 
-**DNS rebinding is NOT protected** — `isInternalHost()` only inspects the hostname string, not the resolved IP. A public hostname resolving to a private IP bypasses the check. Documented in the module header.
+**DNS:** `isInternalHost()` only inspects the string. Resolution is checked in `egress-proxy.js`, at connect time, by the same process that connects, so a rebinding name gets no second lookup to slip through.
+
+**Any 403 page takes ~31s to return** (the Cloudflare-challenge wait in `reader.js` plus settle time), including a redirect the proxy blocked; that predates the proxy.
 
 ## Consumers
 
@@ -70,9 +75,10 @@ All proxy requests pass through `isInternalHost()` before fetching.
 
 ## Testing
 
-`npm test` runs all 4 test files via Node.js built-in test runner. Tests are in `test/`:
+`npm test` runs all 5 test files via Node.js built-in test runner. Tests are in `test/`:
 - `extractor.test.js` — content extraction
-- `host-guard.test.js` — SSRF guard (55 tests covering RFC1918, 172.x, 169.254, IPv6, suffixes)
+- `host-guard.test.js` — SSRF guard (73 tests covering RFC1918, 172.x, 169.254, IPv6 incl. `new URL()`-normalized mapped forms, suffixes)
+- `egress.test.js` — proxy refusals (literal, mapped, DNS-resolved, plain http) plus a real-browser fixture: a page on 127.0.0.1 hits 127.0.0.2 by redirect, img, iframe and fetch; a control test proves it leaks without the proxy
 - `reader.test.js` — Playwright integration
 - `signals.test.js` — job status signals
 

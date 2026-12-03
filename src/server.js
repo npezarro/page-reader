@@ -3,12 +3,16 @@
 import http from 'http';
 import { readPage } from './reader.js';
 import { isInternalHost } from './host-guard.js';
+import { startEgressProxy } from './egress-proxy.js';
 
 const PORT = process.env.PORT || 3092;
 const MAX_CONCURRENT = 2;
 const BLOCK_WEBHOOK = process.env.DISCORD_BLOCK_WEBHOOK || '';
 const BLOCK_ALERT_COOLDOWN_MS = 60 * 60 * 1000;
 let active = 0;
+// Every browser connection goes through this proxy, which refuses private addresses
+// after DNS, on redirects and on page-script requests (the URL check below sees none of those).
+const egress = await startEgressProxy();
 
 const BLOCK_PATTERNS = [
   /to discuss automated access to amazon data/i,
@@ -109,7 +113,7 @@ const server = http.createServer(async (req, res) => {
   const timeout = Math.min(parseInt(params.get('timeout') || '30000', 10), 60000);
 
   try {
-    const result = await readPage(url, { wait: 2000, timeout, stealth, screenshot: false });
+    const result = await readPage(url, { wait: 2000, timeout, stealth, screenshot: false, egressProxy: egress.url });
     const blockReason = detectBlock(result.text);
     if (blockReason) alertBlock(url, blockReason);
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });

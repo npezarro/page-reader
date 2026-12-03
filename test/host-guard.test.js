@@ -92,4 +92,24 @@ describe('isInternalHost', () => {
       it(`blocks ${JSON.stringify(h)}`, () => assert.equal(isInternalHost(h), true));
     }
   });
+
+  describe('blocks IPv6 spellings of private IPv4 (as new URL() normalizes them)', () => {
+    for (const h of ['::ffff:7f00:1', '[::ffff:7f00:1]', '[::ffff:a9fe:a9fe]', '::ffff:0a00:0001',
+      '0:0:0:0:0:ffff:7f00:1', '::7f00:1', '::ffff:0:7f00:1', '64:ff9b::a9fe:a9fe', '64:ff9b::7f00:1',
+      'fe80::1%eth0', '1::2::3',
+      '::ffff:7f00:1:1:1:1' /* not mapped (ffff is group 4), but inside reserved ::/8 */]) {
+      it(`blocks ${h}`, () => assert.equal(isInternalHost(h), true));
+    }
+    it('agrees with new URL() normalization', () => {
+      const host = new URL('http://[::ffff:127.0.0.1]:3120/').hostname;
+      assert.equal(host, '[::ffff:7f00:1]');
+      assert.equal(isInternalHost(host), true);
+    });
+  });
+
+  describe('allows public IPv6 and mapped public IPv4', () => {
+    for (const h of ['2606:4700:4700::1111', '[2001:4860:4860::8888]', '::ffff:8.8.8.8', '::ffff:808:808', '64:ff9b::808:808']) {
+      it(`allows ${h}`, () => assert.equal(isInternalHost(h), false));
+    }
+  });
 });
