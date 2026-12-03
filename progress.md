@@ -21,3 +21,5 @@
 - b90838a — feat: add HTTP proxy server for headless page fetching
 - db45776 — ci: add Dependabot config for automated dependency updates
 - 800d3a6 — Add ESLint v9 flat config, fix 2 lint errors (#9)
+
+- 2026-11-25 199facf: CLAUDE.md security note (CLI has no SSRF/address guard).

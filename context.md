@@ -36,3 +36,5 @@
 
 **Never include:** credentials, API keys, tokens, passwords, or `.env` contents.
 **For change history**, see `progress.md`.
+
+- 2026-11-25 (199facf): CLAUDE.md documents that the CLI has no address guard; callers passing untrusted URLs must guard every hop themselves. Full closeout: privateContext/deliverables/closeouts/2026-12-02-todos-app-build.md
