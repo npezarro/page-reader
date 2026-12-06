@@ -1,5 +1,9 @@
 # progress.md
 
+## 2026-12-02 -- egress proxy
+- Commits: ee1e004 5a0f217. Server Chromium runs behind src/egress-proxy.js (connect-time private-address refusal for redirects, subresources, fetch, DNS); host-guard parses IPv6 fully. 180/180 tests; live probes from shopper-bridge refused.
+Full closeout: privateContext/deliverables/closeouts/2026-12-06-gemini-ecosystem-review-and-hardening.md
+
 ## 2026-08-03 — `--real-chrome`: defeat enterprise bot walls (DataDome/PerimeterX)
 - df1dbf3 — Add `--real-chrome` + `--profile-dir`. Launches genuine Google Chrome (`channel: 'chrome'`), headed, via `launchPersistentContext` with a reusable profile at `~/.cache/page-reader/chrome-profile`; auto-re-execs under `xvfb-run` (guarded by `PAGE_READER_XVFB`). UA override deliberately dropped in this mode. Tests 154/154 green.
   - **Why:** headless Chromium is `hard_block`ed by DataDome on XHR APIs — avis.com/budget.com `POST /webapi/reservation/vehicles` returns 403 `Challenge type: hard_block`, and `travel.calif.aaa.com` renders an empty results SPA. Real headed Chrome is served the solvable `device_check_invisible` instead and clears it itself → HTTP 200 with real data.
