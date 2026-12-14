@@ -16,7 +16,7 @@ Browser-rendered page content extraction CLI and HTTP proxy.
 
 The server (`src/server.js`, which takes URLs from untrusted callers) launches Chromium with `src/egress-proxy.js` as its proxy (`readPage(..., { egressProxy })`). Every connection the page makes, including redirect hops, subresources, fetch/XHR and loopback (Playwright puts `<-loopback>` in Chromium's bypass list), is resolved and checked by the proxy, so DNS names that resolve privately and IPv6-mapped spellings are refused too. Blocks log `[page-reader EGRESS_BLOCKED] host=.. addr=..`. Before 2026-12-02 the server checked only the first hostname's spelling, so `[::ffff:7f00:1]`, a redirect or a page script could reach services on the host.
 
-The CLI (`src/index.js`) passes no proxy: it opens whatever URL it is given, follows redirects and runs page scripts. A caller with an untrusted URL must use the server, or pass `egressProxy` from `startEgressProxy()`. (Found 2026-11-25.)
+The CLI (`src/index.js`) passes no proxy by default: it opens whatever URL it is given, follows redirects and runs page scripts. **A caller with an untrusted URL passes `--egress-guard`** (2026-12-14): the CLI refuses an internal name/literal up front, then runs Chromium behind its own `startEgressProxy()` exactly as the server does, and exits once stdout is flushed (the proxy listener would otherwise keep the process alive). A blocked page comes back as normal JSON with `httpStatus: 403` and text `blocked: internal address`. An older checkout without the flag exits 1 on the unknown option before loading anything, so callers fail safe. employ's link checker (Tier 3) passes it. Tests: `test/cli-egress.test.js`.
 
 ## Dev Commands
 

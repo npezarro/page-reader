@@ -1,5 +1,8 @@
 # progress.md
 
+## 2026-12-14 -- CLI --egress-guard
+- `src/index.js`: `--egress-guard` starts `startEgressProxy()` and passes `egressProxy` to `readPage`; refuses internal names/literals before launch; exits after stdout drains. `test/cli-egress.test.js` (3 tests). Live: `localtest.me` (resolves to ::1) refused with the flag, read without it; example.com reads with it. For employ's link checker (2026-12-09 attack review finding 1).
+
 ## 2026-12-02 -- egress proxy
 - Commits: ee1e004 5a0f217. Server Chromium runs behind src/egress-proxy.js (connect-time private-address refusal for redirects, subresources, fetch, DNS); host-guard parses IPv6 fully. 180/180 tests; live probes from shopper-bridge refused.
 Full closeout: privateContext/deliverables/closeouts/2026-12-06-gemini-ecosystem-review-and-hardening.md

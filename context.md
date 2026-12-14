@@ -1,11 +1,14 @@
 # context.md
 
+## 2026-12-14 -- CLI --egress-guard
+CLI gained `--egress-guard` (own egress proxy, same connect-time check as the server). employ Tier 3 passes it, so model-written job URLs can no longer steer the VM's headless Chromium at loopback/private/metadata addresses. 183/183 tests. VM clone `~/page-reader/` pulled to this commit.
+
 ## 2026-12-02 -- egress proxy
 Server Chromium runs behind src/egress-proxy.js (connect-time private-address refusal for redirects, subresources, fetch, DNS); host-guard parses IPv6 fully. 180/180 tests; live probes from shopper-bridge refused.
 Full closeout: privateContext/deliverables/closeouts/2026-12-06-gemini-ecosystem-review-and-hardening.md
 
 ## Last Updated
-2026-12-02 — **Server is now address-guarded.** `src/server.js` runs Chromium behind `src/egress-proxy.js`, which resolves every connection (redirects, subresources, fetch/XHR, loopback) and refuses private/loopback/link-local/metadata addresses at connect time. Closes SSRF from the public bridges (safe-fetch allowlists :3092): mapped IPv6 like `[::ffff:7f00:1]`, private-resolving names and redirects previously got through. `host-guard.js` parses IPv6 fully. Tests 180/180. CLI is still unguarded (pass `egressProxy` if a caller has untrusted URLs).
+2026-12-02 — **Server is now address-guarded.** `src/server.js` runs Chromium behind `src/egress-proxy.js`, which resolves every connection (redirects, subresources, fetch/XHR, loopback) and refuses private/loopback/link-local/metadata addresses at connect time. Closes SSRF from the public bridges (safe-fetch allowlists :3092): mapped IPv6 like `[::ffff:7f00:1]`, private-resolving names and redirects previously got through. `host-guard.js` parses IPv6 fully. Tests 180/180. CLI is unguarded unless the caller passes `--egress-guard` (added 2026-12-14).
 2026-08-03 — Added **`--real-chrome`** (+ `--profile-dir`): genuine headed Google Chrome with a persistent profile, auto-wrapped in `xvfb-run`. This is the escalation for **enterprise bot walls that hard-block headless Chromium** (DataDome/PerimeterX). `--stealth` is NOT sufficient for these — it only dresses up headless Chromium, and the vendor fingerprints the browser build. Full closeout: `privateContext/deliverables/closeouts/2026-08-03-datadome-real-chrome-page-access-fix.md`.
 2026-06-30 — Added `--storage-state` (Playwright storageState JSON) for authenticated headless reads of login-walled pages. The **VM clone (`~/page-reader/`) is now current and actively used**: employ's `src/lib/link-check.ts` Tier 3 spawns the CLI to verify job-listing liveness (Cloudflare/SPA pages), with optional `PAGE_READER_STORAGE_STATE` for gated pages.
 2026-06-05 — Added HTTP-level bot-block detection + Discord webhook alert in `src/server.js`. Defers IP rotation work until WSL residential IP actually gets noticed.
