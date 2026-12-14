@@ -41,6 +41,7 @@ node src/index.js <url>
   --compact               Compact JSON output
   --real-chrome            Use real headed Google Chrome with a persistent profile (auto-wraps in xvfb-run when there's no X display). Bypasses enterprise bot walls (DataDome/PerimeterX) that hard-block headless Chromium; `--stealth` is not sufficient for these. CLI only — not wired into the HTTP proxy.
   --profile-dir <path>     Profile directory for --real-chrome (default: ~/.cache/page-reader/chrome-profile)
+  --egress-guard           Route every browser connection through the address-checking egress proxy (refuses private, loopback, link-local and metadata addresses on redirects, subresources and scripts). Use whenever the URL is untrusted. See "Security note" above.
 ```
 
 ## HTTP Proxy Server (`src/server.js`)
